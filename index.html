@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>碳迹寻踪：全球人均温室气体排放交互探索</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="vis-container" aria-label="D3 可视化容器"></div>
+  <div class="search-shell" aria-label="国家搜索">
+    <input id="search-country" type="text" placeholder="Search country..." autocomplete="off" />
+    <div id="search-suggestions" class="search-suggestions" role="listbox" aria-label="搜索建议"></div>
+  </div>
+
+  <div id="scrolly">
+    <header class="intro">
+      <h1>碳迹寻踪</h1>
+      <p>全球人均温室气体排放交互探索</p>
+    </header>
+
+    <main>
+      <article class="step" data-step="0">
+        <div class="step-text">
+          <h2>Step 1：宏观鸟瞰</h2>
+          <p>全球国家全部着色，先建立对人均排放分布的整体感知。</p>
+        </div>
+      </article>
+
+      <article class="step" data-step="1">
+        <div class="step-text">
+          <h2>Step 2：阈值探索</h2>
+          <p>拖动排放阈值，观察有多少国家进入高排放区间。</p>
+        </div>
+      </article>
+
+      <article class="step" data-step="2">
+        <div class="step-text">
+          <h2>Step 3：极端不平等</h2>
+          <p>压暗低排放国家，强调高排放国家的空间集中现象。</p>
+        </div>
+      </article>
+
+      <article class="step" data-step="3">
+        <div class="step-text">
+          <h2>Step 4：自由刷选</h2>
+          <p>使用底部直方图刷选任意排放区间，与地图联动探索极端数据。</p>
+        </div>
+      </article>
+
+      <article class="step step-anchor" data-step="4" aria-label="进入自由探索模式">
+        <div class="step-text">
+          <p> </p>
+        </div>
+      </article>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+  <script src="https://cdn.jsdelivr.net/npm/scrollama"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
+  <script src="./main.js"></script>
+</body>
+</html>
