@@ -56,6 +56,16 @@ let searchFeature = null;
 
 let brushRange = null;
 let histXScale = null;
+
+let allRawRecords = [];
+let emissionByIso3AllYears = new Map();
+let currentYear = 2023;
+let availableYears = [];
+let globalMinVal = 0;
+let globalMaxVal = 100;
+let isPlaying = false;
+let playTimer = null;
+
 let histBrush = null;
 let histBrushLayer = null;
 let emissionThreshold = 10;
@@ -104,7 +114,7 @@ function getFeatureKey(feature) {
   return getIso3FromFeature(feature) || getCountryName(feature);
 }
 
-function buildEmissionMap(rows) {
+function buildEmissionMaps(rows) {
   const validRows = rows
     .map((d) => ({
       iso3: String(d.REF_AREA || "").toUpperCase(),
@@ -112,22 +122,116 @@ function buildEmissionMap(rows) {
       value: +d.OBS_VALUE,
       year: +d.TIME_PERIOD
     }))
-    .filter((d) => d.iso3.length === 3 && Number.isFinite(d.value));
+    .filter((d) => d.iso3.length === 3 && Number.isFinite(d.value) && Number.isFinite(d.year));
 
-  const byIso3 = new Map();
+  allRawRecords = validRows;
+
+  const byIso3AllYears = new Map();
   validRows.forEach((d) => {
-    const prev = byIso3.get(d.iso3);
-    if (!prev || d.year >= prev.year) {
-      byIso3.set(d.iso3, {
+    if (!byIso3AllYears.has(d.iso3)) {
+      byIso3AllYears.set(d.iso3, new Map());
+    }
+    const yearMap = byIso3AllYears.get(d.iso3);
+    const existing = yearMap.get(d.year);
+    if (!existing || d.year >= existing.year) {
+      yearMap.set(d.year, {
         iso3: d.iso3,
         country: d.country,
         value: d.value,
-        year: Number.isFinite(d.year) ? d.year : -Infinity
+        year: d.year
       });
     }
   });
 
-  return byIso3;
+  emissionByIso3AllYears = byIso3AllYears;
+
+  const yearSet = new Set(validRows.map((d) => d.year));
+  availableYears = [...yearSet].sort((a, b) => a - b);
+
+  return { byIso3AllYears, allRawRecords, availableYears };
+}
+
+function getEmissionMapForYear(year) {
+  const map = new Map();
+  for (const [iso3, yearMap] of emissionByIso3AllYears) {
+    const years = [...yearMap.keys()].sort((a, b) => a - b);
+    let bestYear = years[0];
+    for (const y of years) {
+      if (y <= year) bestYear = y;
+      else break;
+    }
+    if (yearMap.has(bestYear)) {
+      map.set(iso3, yearMap.get(bestYear));
+    }
+  }
+  return map;
+}
+
+function setYear(year) {
+  currentYear = year;
+  emissionByIso3 = getEmissionMapForYear(year);
+  allCountries = Array.from(emissionByIso3.values());
+
+  colorScale = d3
+    .scaleSequential()
+    .domain([globalMinVal, globalMaxVal])
+    .interpolator(d3.interpolateRgbBasis(["#86ecff", "#4bb6d8", "#f1a208", "#f45d48", "#b10f2e"]));
+
+  renderMap();
+  renderHistogram();
+  setupThresholdExplorer();
+  updateTimelineDisplay();
+}
+
+function togglePlay() {
+  isPlaying = !isPlaying;
+  const playBtn = d3.select("#play-btn");
+  playBtn.classed("is-playing", isPlaying).text(isPlaying ? "⏸" : "▶");
+  if (isPlaying) {
+    playLoop();
+  } else {
+    clearTimeout(playTimer);
+  }
+}
+
+function playLoop() {
+  if (!isPlaying) return;
+  const yearIndex = availableYears.indexOf(currentYear);
+  const nextIndex = (yearIndex + 1) % availableYears.length;
+  const nextYear = availableYears[nextIndex];
+  setYear(nextYear);
+  d3.select("#year-slider").property("value", nextYear);
+  playTimer = setTimeout(playLoop, 900);
+}
+
+function setupTimeline() {
+  if (!availableYears.length) return;
+
+  const slider = d3.select("#year-slider");
+  slider
+    .attr("min", availableYears[0])
+    .attr("max", availableYears[availableYears.length - 1])
+    .attr("step", 1)
+    .property("value", currentYear);
+
+  slider.on("input", () => {
+    const year = +slider.property("value");
+    if (year !== currentYear) {
+      clearTimeout(playTimer);
+      isPlaying = false;
+      d3.select("#play-btn").classed("is-playing", false).text("▶");
+      setYear(year);
+    }
+  });
+
+  d3.select("#play-btn").on("click", togglePlay);
+
+  updateTimelineDisplay();
+}
+
+function updateTimelineDisplay() {
+  d3.select(".year-label").text(currentYear);
+  d3.select(".year-count").text(`${allCountries.length} 个国家`);
 }
 
 function showTooltip(event, countryName, valueText) {
@@ -695,22 +799,25 @@ async function init() {
     console.log("CSV 读取成功，总条数:", rawData.length);
     console.table(preview);
 
-    emissionByIso3 = buildEmissionMap(rawData);
+    buildEmissionMaps(rawData);
+    currentYear = availableYears[availableYears.length - 1];
+    emissionByIso3 = getEmissionMapForYear(currentYear);
     allCountries = Array.from(emissionByIso3.values());
     geoData = worldGeoJson;
 
-    const values = allCountries.map((d) => d.value);
-    const minValue = d3.min(values);
-    const maxValue = d3.max(values);
+    const allValues = allRawRecords.map((d) => d.value);
+    globalMinVal = d3.min(allValues);
+    globalMaxVal = d3.max(allValues);
 
     colorScale = d3
       .scaleSequential()
-      .domain([minValue, maxValue])
+      .domain([globalMinVal, globalMaxVal])
       .interpolator(d3.interpolateRgbBasis(["#86ecff", "#4bb6d8", "#f1a208", "#f45d48", "#b10f2e"]));
 
     setupThresholdExplorer();
     renderMap();
     renderHistogram();
+    setupTimeline();
     setupScroller();
     setupSearch();
     document.body.classList.remove("explore-mode");

@@ -8,6 +8,14 @@
 </head>
 <body>
   <div id="vis-container" aria-label="D3 可视化容器"></div>
+  <div class="timeline-panel" aria-label="年份时间轴">
+    <button id="play-btn" class="play-btn" title="播放/暂停">▶</button>
+    <div class="timeline-slider-wrap">
+      <input id="year-slider" type="range" />
+    </div>
+    <span class="year-label"></span>
+  </div>
+
   <div class="search-shell" aria-label="国家搜索">
     <input id="search-country" type="text" placeholder="Search country..." autocomplete="off" />
     <div id="search-suggestions" class="search-suggestions" role="listbox" aria-label="搜索建议"></div>
